@@ -1,0 +1,127 @@
+section {
+    width: 100%;
+    padding: 10px;
+    max-width: 900px;
+    display: inline-block;
+    text-align: left;
+    box-sizing: border-box;
+}
+
+#studies-form-container {
+   text-align: center;
+}
+
+button {
+    color: #fff !important;
+    background-color: #009451;
+    margin: 7px;
+    padding: 10px 13px;
+    font-size: 14px;
+    line-height: 14px;
+    border: 1px solid #009451;
+    height: 36px;
+    cursor: pointer;
+    display: inline-block;
+    text-align: center;
+    text-decoration: none;
+    overflow: hidden;
+    border-radius: 3px;
+}
+
+.required-highlight {
+    border: 3px #ff7c6c solid;
+    border-radius: 7px;
+    display: inline-block;
+}
+
+input {
+  max-width: 100%;
+}
+
+input[type='radio'] {
+  height: 20px;
+  width: 20px;
+  vertical-align: middle;
+}
+
+tr {
+  -webkit-transition: background 0.5s;
+  margin: 10px 0;
+}
+
+tr:hover {
+  background-color: rgba(0,0,0,.05);
+}
+
+table {
+  border-spacing: 0px;
+}
+
+td, th {
+  padding: 10px 10px;
+}
+
+h1 {
+  display: block;
+  text-align: center;
+  font-size: 1.8em;
+}
+
+h2 {
+  display: block;
+  text-align: center;
+  font-size: 1.5em;
+}
+
+.likert {
+  --likert-rows: 5;
+  display: inline-grid;
+  max-width: 900px;
+  grid-auto-rows: 1fr;
+  gap: 1em;
+  grid-template-columns: repeat(var(--likert-rows), minmax(0, 1fr));
+}
+
+.vertical {
+  grid-template-columns: minmax(0, 400px);
+  justify-content: center;
+}
+
+@media only screen and (max-width: 680px) {
+  .likert {
+    grid-template-columns: minmax(0, 400px);
+    justify-content: center;
+  }
+}
+
+.likert input {
+  max-width: 250px;
+  position: fixed;
+  opacity: 0;
+  pointer-events: none;
+}
+
+
+.likert span {
+  border-radius: 5px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  background: #dcdcdc;
+  transition: background .2s ease-in-out;
+}
+
+.likert input:checked + span {
+  outline: black auto 1px;
+  background: transparent;
+}
+
+.likert span:hover {
+  background: #f1f1f1;
+  outline: lightgrey auto 0.5px;
+}

@@ -1,0 +1,212 @@
+/**
+ * Created by james on 09/02/2016.
+ */
+
+//used for collecting and sending results
+
+//info: info to send at end of experiment
+//apiPath: path to api - > defaults to '/results-api/results'
+function ResultsManager(apiPath) {
+
+    this.info = testData.info;
+    this.testresults = {};
+    this.trials = [];
+    this.StoreTrial = StoreTrial;
+    this.SendResults = SendResults;
+    this.HasTrial = HasTrial;
+    this.StoreTestResult = StoreTestResult;
+    this.StoreNextTrial = StoreNextTrial;
+    this.UpdateResults = UpdateResults;
+    this.GetTestResultCSVString = GetTestResultCSVString;
+    this.GetTrialsCSVString = GetTrialsCSVString;
+
+    if (typeof variable !== 'undefined') {
+        this.apiPath = apiPath
+    } else {
+        this.apiPath = '/results-api/results';
+    }
+
+
+
+}
+
+var dopostqueue = jQuery({});
+
+
+/*
+ * Stores a participant-wise test result.
+ *
+ * testResultName: the variable's name
+ * testResult: the value
+ */
+function StoreTestResult(testResultName, testResult) {
+    this.testresults[testResultName] = testResult;
+}
+
+
+
+/*
+ * Stores a trial-wise result - no explicit indexing required, but be careful not to store duplicates
+ * if calling from say a click handler.
+ *
+ * result: and object with each variable name as property, and values as strings / numbers
+ *
+ * returns: trialIndex: integer reperesenting trial (starting at 0) - can be used with StoreTrial to overwrite trials etc
+ */
+function StoreNextTrial(result) {
+    var trialIndex = this.trials.length;
+    this.StoreTrial(result, trialIndex);
+    return trialIndex;
+}
+
+/*
+ * Stores a trial-wise result.  Use this if you want to change a specific trial.
+ *
+ * result: and object with each variable name as property, and values as strings / numbers
+ * trialIndex: integer reperesenting trial (starting at 0)
+ */
+function StoreTrial(result, trialIndex) {
+
+    var isInt = typeof trialIndex==='number' && (trialIndex%1)===0;
+
+    if (!isInt) {
+        throw 'Must include a valid integer as trialIndex as second argument.';
+    }
+
+    if (!result.hasOwnProperty('trial_index')) {
+        result.trial_index = trialIndex;
+    }
+
+    if (!result) {
+        throw 'Cannot store empty results.';
+    }
+
+    if (trialIndex > this.trials.length) {
+        console.warn('trialIndex is greater than the number of trials stored - this will create null entries');
+    }
+
+    console.log(result);
+
+    // Store a flag to show this trial hasn't been saved on the server
+    result['__saved'] = 0;
+    this.trials[trialIndex] = result;
+    this.UpdateResults(false);
+}
+
+
+
+/*
+ * Sends the results to the server.
+ *
+ * resultsPostedCallback: callback with arguments (success, returnedData)
+ */
+function SendResults(resultsPostedCallback) {
+    this.UpdateResults(true, resultsPostedCallback);
+}
+
+function UpdateResults(complete, resultsPostedCallback) {
+    var _this = this;
+
+    // Collect list of unsaved trials to push
+    var trialsToSave = [];
+    var trialIDs = [];
+    for(var j = 0; j < this.trials.length; j += 1) {
+        if (this.trials[j]['__saved'] == 0) {
+            trialsToSave.push(this.trials[j]);
+            trialIDs.push(j);
+            this.trials[j]['__saved'] = 1;
+        }
+
+    }
+
+    // Data package to send
+    var data = {
+        info : this.info,
+        results : trialsToSave,
+        testresults : this.testresults,
+        action : complete ? "complete" : "store"
+    };
+
+
+
+    // Send the data package and update the trials if successful
+    dopostqueue.queue(function() {
+        jQuery.ajax({
+            type: "POST",
+            url: _this.apiPath,
+            data: JSON.stringify(data),
+            dataType: 'json',
+            contentType: 'application/json',
+            success: (function (returnedData, textStatus, jqXHR) {
+
+                // Mark these trials as saved
+                for (var i = 0; i < trialIDs.length; i += 1) {
+                    _this.trials[trialIDs[i]]['__saved'] = 2;
+                }
+                dopostqueue.dequeue();
+                if (resultsPostedCallback) {
+                    resultsPostedCallback(true, returnedData);
+                }
+
+
+            }),
+            error: (function (jqXHR, textStatus, thrownError) {
+
+                // Mark these trials as unsaved
+                for (var i = 0; i < trialIDs.length; i += 1) {
+                    _this.trials[trialIDs[i]]['__saved'] = 0;
+                }
+                dopostqueue.dequeue();
+
+                if (resultsPostedCallback) {
+                    resultsPostedCallback(false, textStatus);
+                }
+            })
+        });
+    });
+
+
+}
+
+function GetTestResultCSVString() {
+
+  let header = []
+  let values = []
+
+  for (const [key, value] of Object.entries(this.testresults)) {
+    header.push(key)
+    values.push(value)
+  }
+
+  return header.join(',') + '\r\n' + values.join(',')
+}
+
+function GetTrialsCSVString() {
+
+  debugger;
+  let header = Object.keys(this.trials[0])
+
+  header = header.filter(e => e !== '__saved');
+
+  let values = []
+
+  for (let row of this.trials) {
+    let c = []
+    for (let a of header) {
+      c.push(row[a])
+    }
+    values.push(c.join(','))
+  }
+
+
+  return header.join(',') + '\r\n' + values.join('\r\n')
+}
+
+
+
+/*
+ * Legacy - please do not use this method for determining if trials have been stored
+ */
+function HasTrial(trialIndex) {
+    return (this.trials[trialIndex] != null);
+}

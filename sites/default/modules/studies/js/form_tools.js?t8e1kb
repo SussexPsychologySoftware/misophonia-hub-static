@@ -1,0 +1,44 @@
+//https://www.npmjs.com/package/jquery-form-validator
+var FormTools = {};
+
+(function($){
+    FormTools.getFormFieldIds = function ($form) {
+        //Get all inputs, textareas and selects, and get names of these
+        var $inputElements = $form.find('input,textarea,select');
+        var fieldIds = [];
+        $inputElements.each(function(index, inputElement) {
+            var name = $(inputElement).attr('name');
+
+            if ($.inArray(name,fieldIds) == -1) {
+                fieldIds.push(name);
+            }
+        });
+
+        return fieldIds;
+    };
+
+    FormTools.getFieldValue =  function(name) {
+        var $el = $('[name="' + name + '"]'),
+            type = $el.attr('type');
+
+        if (type == 'checkbox') {
+            if ($el.length == 1) {
+                return $el.is(':checked');
+            } else {
+                var values = [];
+                $el.each(function() {
+                    if ($(this).is(':checked')) {
+                        values.push($(this).attr('value'));
+                    }
+                });
+                return values;
+            }
+        } else if (type == 'radio') {
+            return $el.filter(':checked').val();
+        } else {
+            return $el.val();
+        }
+
+
+    };
+})(jQuery);

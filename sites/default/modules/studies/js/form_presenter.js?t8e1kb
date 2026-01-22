@@ -1,0 +1,218 @@
+(function($) {
+
+    var resultsManager = new ResultsManager('/results-api/results');
+    var nextPageIndex = 0;
+    var started = false;
+    var timeOut = null;
+    $(document).ready(function () {
+        if (!started) {
+            started = true;
+            showNextPage();
+        }
+
+        $(':input').on('change',updateConditionals);
+        $('.conditional-area').removeAttr('style');
+    });
+
+    function showNextPage() {
+        var id = 'page-' + nextPageIndex;
+        var $nextPage = $('#' + id);
+
+        if ($nextPage.length && pageHasVisibleContent($nextPage)) {
+
+
+            if (formTimeout > 0) {
+                clearTimeout(timeOut);
+                timeOut = setTimeout(advance, formTimeout);
+            }
+
+            $nextPage.show();
+
+            //make clikcing in td with input select input radio
+            $('td').click(function(e) {
+
+                var children = $(this).find('input[type=radio]');
+
+                if (children.length == 1) {
+                    if (!children[0].checked) {
+                        children[0].checked = true;
+                    }
+                }
+
+            });
+
+
+          // This prevents the page from scrolling down to where it was previously.
+          if ('scrollRestoration' in history) {
+            history.scrollRestoration = 'manual';
+          }
+          // This is needed if the user scrolls down during page load and you want to make sure the page is scrolled to
+          // the top once it's fully loaded. This has Cross-browser support.
+          window.scrollTo(0,0);
+
+            $('#button-' + id).off().click(function () {
+
+                if (!validatePage($nextPage)) {
+                    //scroll to element that fails
+                    var firstHL = $(".required-highlight:first");
+                    if (firstHL.length > 0) {
+                        firstHL[0].scrollIntoView();
+                    }
+                    return;
+                }
+
+                $(this).off();
+                advance();
+            });
+        } else {
+            sendData();
+        }
+
+        function advance() {
+            $('section').hide();
+            nextPageIndex += 1;
+            showNextPage();
+        }
+
+    }
+
+    //check if this page has anything on it!
+    function pageHasVisibleContent($page) {
+        var foundContent = false;
+        return elementHasVisibleContent($page);
+
+    }
+
+    function elementHasVisibleContent($el) {
+        var foundContent = false;
+        $el.contents().each(function(){
+
+            var $node = $(this);
+
+            if (this.nodeType === 3) {
+                var contents = $.trim($node.text());
+                if (contents.length > 0) {
+                    foundContent = true;
+                }
+            } else if (foundContent == false) {
+                var displaying = $node.css('display') != 'none';
+                var isButton = $node.is('button');
+                if (displaying && !isButton) {
+                    foundContent = elementHasVisibleContent($node);
+                }
+            }
+        });
+        return foundContent;
+    }
+
+    function validatePage($page) {
+        var $inputs = $page.find(':input');
+
+        var valid = true;
+        $inputs.each(function(key,value) {
+            var $el = $(value);
+            var name = $el.attr('name');
+            if (name && $el.attr('required') && $el.is(":visible")) {
+
+                var parent = $el.parent();
+
+                if (parent.is('label')) {
+
+                  if (FormTools.getFieldValue(name)) {
+                    parent.removeClass('required-highlight');
+                  } else {
+                    parent.addClass('required-highlight');
+                    valid = false;
+                  }
+
+
+                } else {
+                  if (FormTools.getFieldValue(name)) {
+                    if (parent.hasClass('required-highlight')) {
+                      var contents = parent.contents();
+                      parent.replaceWith(contents);
+                    }
+                  } else {
+                    valid = false;
+                    if (!parent.hasClass('required-highlight')) {
+                      $el.wrap('<div class="required-highlight"></div>');
+                    }
+                  }
+                }
+
+
+
+
+            }
+        });
+
+        return valid;
+    }
+
+    function updateConditionals() {
+        $('.conditional-area').each(function() {
+            var $conditionalArea = $(this);
+            var formElement = $conditionalArea.attr('data-form-element');
+            var conditionalValue = $conditionalArea.attr('data-cond-val');
+            var operator = $conditionalArea.attr('data-cond-op');
+
+            var value = FormTools.getFieldValue(formElement);
+
+            var showConditional = false;
+            switch(operator) {
+
+                case '>':
+                    showConditional = parseInt(value) > parseInt(conditionalValue);
+                    break;
+                case '<':
+                    showConditional = parseInt(value) < parseInt(conditionalValue);
+                    break;
+                case '!=':
+                    showConditional = conditionalValue !== value;
+                    break;
+                case '=':
+                default:
+                    if (Array.isArray(value)) {
+                      showConditional = value.lastIndexOf(conditionalValue) !== -1;
+                    }else {
+                      showConditional = conditionalValue === value;
+                    }
+
+                    break;
+            }
+
+            if (showConditional) {
+                $conditionalArea.show();
+            } else {
+                $conditionalArea.hide();
+            }
+
+        })
+    }
+
+    function sendData() {
+        console.log('sending data');
+
+        for (var i = 0 ; i < formFields.length; i += 1) {
+            var value = FormTools.getFieldValue(formFields[i]);
+
+            if (Array.isArray(value)) {
+              value = value.join(',');
+            }
+
+            resultsManager.StoreTestResult(formFields[i], value);
+        }
+
+        resultsManager.SendResults(resultsPostedCallback);
+    }
+
+    function resultsPostedCallback(success, returnedData) {
+        if (success) {
+            window.location = returnedData.redirect;
+        } else {
+            window.location = '/error';
+        }
+    }
+
+
+})(jQuery);
